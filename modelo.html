@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GeoGebra com tutor</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,sans-serif;color:#141a33;height:100dvh;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 22rem}
+header{grid-column:1/-1;background:#1d2477;color:#fff;display:flex;flex-wrap:wrap;gap:.75rem;justify-content:space-between;align-items:center;padding:.8rem 1.5rem}
+h1{font-size:1.35rem;margin:0}
+header small{color:#f5b942;font-weight:600}
+button{font:inherit;cursor:pointer;border:0;border-radius:.6rem}
+header button{background:#3874cb;color:#fff;font-weight:600;padding:.6rem 1.2rem;margin-left:.4rem}
+#left{display:flex;flex-direction:column;min-width:0;min-height:0}
+#banner{background:#3874cb;color:#fff;text-align:center;font-weight:600;padding:.4rem}
+#board{flex:1;min-height:0;overflow:hidden;position:relative}
+#note{position:absolute;top:1rem;left:1rem}
+aside{display:flex;flex-direction:column;min-height:0;border-left:1px solid #d8dbe6;background:#f8f9fb}
+#who{display:flex;gap:.8rem;align-items:center;padding:.8rem 1.2rem;border-bottom:1px solid #d8dbe6}
+#who span{font-size:1.8rem;background:#1d2477;border-radius:50%;width:3.2rem;height:3.2rem;display:grid;place-items:center}
+#who em{font-style:normal;color:#3874cb}
+#log{flex:1;min-height:6rem;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.7rem}
+.msg{padding:.8rem 1rem;border-radius:1rem;max-width:92%;white-space:pre-line}
+.pit{background:#3874cb;color:#fff;align-self:flex-start}
+.eu{background:#e4e7f2;align-self:flex-end}
+#quick{display:flex;flex-wrap:wrap;gap:.4rem;padding:.6rem 1rem;border-top:1px solid #d8dbe6;max-height:32%;overflow-y:auto}
+#quick button{background:#fff;color:#2f63ad;border:1.5px solid #3874cb;border-radius:2rem;padding:.3rem .9rem;font-size:.9rem;font-weight:600}
+form{display:flex;gap:.5rem;padding:.8rem 1rem;border-top:1px solid #d8dbe6}
+form input{flex:1;min-width:0;font:inherit;padding:.6rem 1rem;border:1px solid #c9cddd;border-radius:2rem}
+form button{background:#1d2477;color:#fff;border-radius:50%;width:2.8rem;height:2.8rem}
+dialog{border:0;border-radius:1rem;max-width:34rem;padding:1.5rem}
+dialog button{background:#1d2477;color:#fff;padding:.5rem 1.2rem}
+@media(max-width:800px){body{display:block;height:auto}#board{height:60dvh}aside{height:75dvh;border:0}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title"></h1><small id="subtitle"></small></div>
+  <div><button data-open="manual">📖 Ver Manual GeoGebra</button><button data-open="exemplos">🔺 Exemplos</button></div>
+</header>
+<div id="left">
+  <div id="banner"></div>
+  <div id="board"><p id="note">A carregar o GeoGebra…</p><div id="ggb"></div></div>
+</div>
+<aside>
+  <div id="who"><span>👨‍🏫</span><div><b id="tutor"></b><br><em id="role"></em></div></div>
+  <div id="log" aria-live="polite"></div>
+  <div id="quick"></div>
+  <form id="ask"><input id="q" placeholder="Escreve a tua pergunta..." autocomplete="off" maxlength="120" aria-label="A tua pergunta"><button aria-label="Enviar">➜</button></form>
+</aside>
+
+<dialog id="manual"><h2>Manual rápido do GeoGebra</h2><ul>
+<li><b>Mover</b> (seta): arrasta pontos e objetos.</li>
+<li><b>Ponto</b>: clica na folha para criar um ponto.</li>
+<li><b>Polígono</b>: clica nos vértices e volta a clicar no primeiro.</li>
+<li><b>Ângulo</b>: escolhe três pontos; o do meio é o vértice.</li>
+<li><b>Anular</b> (seta curva): desfaz o último passo.</li>
+<li><b>Entrada</b>: escreve, por exemplo, <code>A=(0,0)</code> e carrega em Enter.</li>
+</ul><form method="dialog"><button>Fechar</button></form></dialog>
+
+<dialog id="exemplos"><h2>Exemplos</h2><div id="exampleText"></div>
+<form method="dialog"><button>Fechar</button></form></dialog>
+
+<script>
+/* ==================  PARA MUDAR DE TEMA, EDITA SÓ ESTE BLOCO  ================== */
+const TOPIC = {
+  title: '📐 Ângulos de um triângulo — 7º Ano',
+  subtitle: 'Guia dinâmico com o Prof. Pit',
+  banner: 'Segue a demonstração nesta aplicação!',
+  tutor: 'Prof. Pit',
+  role: 'Mentor de Matemática',
+  greeting: 'Olá! 👋 Vamos estudar os ângulos de um triângulo.\n\nQueres a demonstração passo a passo ou tens uma dúvida?',
+  examples: '<p>Um triângulo tem ângulos de 50° e 60°. Quanto mede o terceiro?</p><details><summary>Ver solução</summary><p>180° − 50° − 60° = 70°</p></details>',
+
+  // perguntas: texto do botão, palavras reconhecidas (minúsculas, sem acentos), resposta
+  answers: [
+    { label: 'O que é um ângulo?', keys: ['o que e um angulo'],
+      text: 'Um ângulo é a abertura entre duas semirretas com a mesma origem.' },
+    { label: 'Quanto soma um triângulo?', keys: ['soma', '180'],
+      text: 'A soma dos ângulos internos de um triângulo é sempre 180°.' }
+  ],
+
+  // demonstração: texto e comandos GeoGebra (em inglês) de cada passo
+  view: [-2, 8, -2, 6],             // zona visível: x mínimo, x máximo, y mínimo, y máximo
+  keepLabels: ['A', 'B', 'C'],      // nomes que aparecem
+  showValues: ['α', 'β', 'γ'],      // objetos que mostram o valor
+  demo: [
+    { text: 'Passo 1: construímos um triângulo ABC.',
+      commands: ['A = (0, 0)', 'B = (6, 0)', 'C = (2, 4)', 't = Polygon(A, B, C)'] },
+    { text: 'Passo 2: medimos os três ângulos internos.',
+      commands: ['α = Angle(B, A, C)', 'β = Angle(C, B, A)', 'γ = Angle(A, C, B)'] },
+    { text: 'Passo 3: soma os três valores. Depois arrasta um vértice. A soma muda?',
+      commands: [] }
+  ]
+};
+/* ===============================  FIM DO TEMA  =============================== */
+</script>
+<script>
+// Tudo é local: as respostas estão escritas aqui; nada do que se escreve é guardado ou enviado.
+const $ = id => document.getElementById(id);
+let api = null, step = -1;
+
+function say(text, who = 'pit') {
+  const d = document.createElement('div');
+  d.className = 'msg ' + who; d.textContent = text;
+  $('log').append(d);
+  $('log').scrollTop = who === 'pit' ? d.offsetTop - $('log').offsetTop - 8 : $('log').scrollHeight;
+}
+function buttons(list) {
+  $('quick').replaceChildren(...list.map(([label, run]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label;
+    b.onclick = () => { say(label, 'eu'); run(); };
+    return b;
+  }));
+}
+
+function fit() {
+  const v = JSON.parse(api.getViewProperties(1));
+  const [x1, x2, y1, y2] = TOPIC.view;
+  const unit = Math.max((x2 - x1) / v.width, (y2 - y1) / v.height);
+  const w = v.width * unit / 2, h = v.height * unit / 2, x = (x1 + x2) / 2, y = (y1 + y2) / 2;
+  api.setCoordSystem(x - w, x + w, y - h, y + h);
+}
+function next() {
+  step++;
+  const { text, commands } = TOPIC.demo[step];
+  commands.forEach(c => api.evalCommand(c));
+  api.getAllObjectNames().forEach(n => {
+    const value = TOPIC.showValues.includes(n);
+    api.setLabelVisible(n, value || TOPIC.keepLabels.includes(n));
+    if (value) api.setLabelStyle(n, 2);
+  });
+  if (step < TOPIC.demo.length - 1) buttons([['Seguinte ➜', next], ['Sair da demonstração', menu]]);
+  else menu();
+  say(text);
+}
+function demo() {
+  if (!api) { say('Espera um momento, o GeoGebra ainda está a carregar.'); return; }
+  say('A demonstração apaga o que está na folha. Queres continuar?');
+  buttons([['Sim, começar', () => { api.newConstruction(); api.setAxesVisible(false, false); api.setGridVisible(false); fit(); step = -1; next(); }], ['Não', menu]]);
+}
+function menu() {
+  buttons([['Faz a demonstração passo a passo', demo],
+    ...TOPIC.answers.map(a => [a.label, () => say(a.text)])]);
+}
+
+$('ask').onsubmit = e => {
+  e.preventDefault();
+  const typed = $('q').value.trim();
+  if (!typed) return;
+  $('q').value = '';
+  say(typed, 'eu');
+  const t = typed.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  if (t.includes('demonstra') || t.includes('passo')) return demo();
+  const found = TOPIC.answers.find(a => a.keys.some(k => t.includes(k)));
+  say(found ? found.text : 'Ainda não sei responder a isso. Escolhe um dos botões ou pergunta ao teu professor.');
+};
+document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => $(b.dataset.open).showModal());
+
+['title', 'subtitle', 'banner', 'tutor', 'role'].forEach(id => $(id).textContent = TOPIC[id]);
+$('exampleText').innerHTML = TOPIC.examples;
+say(TOPIC.greeting);
+menu();
+
+// GeoGebra: usa a pasta "GeoGebra" ao lado deste ficheiro, se existir; senão, geogebra.org
+function load(src, ok, fail) {
+  const s = document.createElement('script');
+  s.src = src; s.onload = ok; s.onerror = fail;
+  document.head.append(s);
+}
+function start(own) {
+  const board = $('board');
+  const applet = new GGBApplet({
+    appName: 'classic', perspective: 'AG', language: 'pt_PT',
+    width: board.clientWidth, height: board.clientHeight,
+    showToolBar: true, showAlgebraInput: true, showMenuBar: false,
+    showResetIcon: true, enableRightClick: false,
+    appletOnLoad(a) {
+      api = a; $('note').remove();
+      new ResizeObserver(() => api.setSize(board.clientWidth, board.clientHeight)).observe(board);
+    }
+  }, true);
+  if (own) applet.setHTML5Codebase('GeoGebra/HTML5/5.0/web3d/');
+  applet.inject('ggb');
+}
+load('GeoGebra/deployggb.js', () => start(true), () =>
+  load('https://www.geogebra.org/apps/deployggb.js', () => start(false), () => {
+    $('note').textContent = 'Não foi possível carregar o GeoGebra. Verifica a ligação à internet.';
+  }));
+</script>
+</body>
+</html>
